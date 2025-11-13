@@ -1,0 +1,28 @@
+{
+  "name": "validate-address",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "start": "serverless offline start --stage dev --host 0.0.0.0",
+    "test": "jest --coverage=false --runInBand",
+    "sls": "serverless"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.147",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.17.16",
+    "@types/serverless": "^3.12.26",
+    "esbuild": "^0.24.2",
+    "jest": "^29.7.0",
+    "serverless-dotenv-plugin": "^6.0.0",
+    "serverless-esbuild": "^1.54.6",
+    "serverless-offline": "^13.9.0",
+    "ts-jest": "^29.2.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "fuse.js": "^7.1.0",
+    "zod": "^3.24.1"
+  }
+}

@@ -1,0 +1,97 @@
+---
+alwaysApply: false
+---
+# Test Documentation Rules
+
+## Arrange-Act-Assert Pattern
+
+### Test Structure
+
+- **Arrange:** Set up required data and mocks  
+- **Act:** Call the method or function being tested  
+- **Assert:** Validate the expected results  
+
+### Examples of Assertions
+
+- External services were correctly invoked or errors were thrown  
+- Response format returned when applicable  
+- Side effects: entity saved, event published  
+- **NEVER** test log behavior  
+- **NEVER** add comments inside test code  
+- **NEVER** duplicate tests – group tests for the same use case  
+- **NEVER** create tests for files named `factories`  
+- For a JSON containing `name`, `email`, and `cpf` fields: test all in a single `it` or `expect`  
+- For tests expecting the same result: make `it` receive different input parameters
+
+## Code Coverage
+
+- Aim for 100% coverage of public flows  
+- Test success paths, every validation branch, and every error path  
+- Verify all possible application scenarios  
+
+## Use Case Structure
+
+### Test Organization
+
+- Always create tests using the `describe` and `it` structure
+- Always write `describe` and `it` descriptions in **English**
+- Use descriptive names that clearly explain the tested behavior
+
+```ts
+describe("UpdateUserUsecase", () => {
+  it("should publish an SNS message with correct attributes after updating user", async () => {
+    // test here
+  });
+  
+  it("should throw error when user is not found", async () => {
+    // test here
+  });
+});
+```
+
+### makeSut Function
+
+- Use the makeSut function to build mocks and instantiate the use case
+- Keep mock naming consistent
+
+import { vi, Mocked } from 'vitest';
+import { UserRepository } from 'repo';
+
+```ts
+function makeSut() {
+  const xptoServiceMock = vi.mocked<XptoService>({
+    findById: vi.fn(),
+    update: vi.fn(),
+  } as unknown as Mocked<XptoService>);
+
+  const usecase = new XptoUsecase(
+    xptoServiceMock
+  );
+
+  return {
+    sut: usecase,
+    xptoServiceMock
+  };
+}
+```
+
+### Specific Rules
+
+- Avoid Duplications
+- Review all existing tests before creating new ones
+- Avoid duplication, but keep tests independent
+- Remove unnecessary tests unless they contribute to coverage
+
+### Class Creation
+
+- Whenever implementing a class, also create its unit tests
+- Keep tests organized in the same folder structure as the source code
+
+### Best Practices
+
+- Tests should be fast and reliable
+- Each test must be independent and isolated
+- Use realistic but non-sensitive test data
+- Prefer mocks over stubs for external dependencies
+- Test behaviors, not internal implementations
+- Always perform type checking

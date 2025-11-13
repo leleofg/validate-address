@@ -1,0 +1,39 @@
+service: validate-address
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  environment:
+    API_KEY: ${env:API_KEY, ''}
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - execute-api:Invoke
+      Resource: "*"
+
+functions:
+  validate-address:
+    handler: src/application/lambdas/validate-address/handler.handler
+    events:
+      - httpApi:
+          path: /validate-address
+          method: post
+plugins:
+  - serverless-offline
+  - serverless-esbuild
+  - serverless-dotenv-plugin
+
+esbuild:
+  bundle: true
+  minify: true
+  sourcemap: true
+  target: "node20"
+  exclude: 
+    - "@aws-sdk/*"
+  define: 
+    "require.resolve": undefined
+  platform: "node"
+  concurrency: 5
+        
