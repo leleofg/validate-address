@@ -26,6 +26,84 @@ Why Geocod.io API? I chose to use the Geocod.io API because it provides a simple
 
 I chose to use Cursor in this project to increase development productivity, enforce consistent coding standards, and reduce errors across the codebase. By leveraging custom rules (such as @rules/test.mdc), Cursor helps me standardize unit tests and streamline repetitive tasks, allowing for faster delivery without compromising quality. It also simplifies onboarding for future contributors and improves the overall code review workflow by ensuring cleaner and more structured code from the start.
 
+## Validate Address API
+
+Endpoint
+
+POST http://0.0.0.0:3000/validate-address
+
+### Request Body
+
+The request must contain a single field:
+
+```
+{
+  "address": "1109 Highland, Arlington, VA 22201"
+}
+```
+
+address — required
+A full address as a string.
+The API will process the string and attempt to validate or correct it.
+
+Request validation:
+
+```
+[
+    {
+        "code": "invalid_type",
+        "expected": "string",
+        "received": "undefined",
+        "path": [
+            "address"
+        ],
+        "message": "Required"
+    }
+]
+```
+
+### Response Format
+
+The API returns a JSON object representing the processed address:
+
+```
+{
+  "street": "Highland",
+  "number": "1109",
+  "city": "Arlington",
+  "state": "VA",
+  "zipCode": "22201",
+  "status": "valid"
+}
+```
+
+### Field Descriptions:
+
+street — Extracted street name
+number — House or building number
+city — Resolved city
+state — Resolved state
+zipCode — Resolved ZIP code
+status — Validation result (always returned)
+
+### Status Values:
+
+The status field indicates the reliability of the address resolution:
+- valid — The address was verified with high accuracy.
+- corrected — The address had minor errors (typos, formatting issues) and was automatically corrected.
+- unverifiable — The address could not be verified.
+
+### Error Handling:
+
+If the address is invalid or cannot be matched, the API returns status: "unverifiable".
+Any internal or unexpected errors (e.g., server error 500) also return:
+
+```
+{
+  "status": "unverifiable"
+}
+```
+
 ## Before Running
 
 This project uses the Geocod.io API to perform address lookups.
