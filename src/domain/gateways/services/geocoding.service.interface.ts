@@ -4,14 +4,13 @@ export interface GeocodingProvider {
 
 export interface GeocodingResponse {
     results: Array<{
-        formatted_address: string;
-            address_components: {
+        address_components: {
             street: string;
+            number: string;
             city: string;
             state: string;
             zip: string;
         };
         accuracy: number;
-        accuracy_type?: string;
     }>;
 }

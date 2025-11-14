@@ -1,5 +1,6 @@
 import { ValidateAddressUsecase } from "./validate-address.usecase";
 import { GeocodingProvider, GeocodingResponse } from "../gateways/services/geocoding.service.interface";
+import { AccuracyStatusEnum } from "../enums/accuracy-status.enum";
 
 function makeSut() {
   const geocodingServiceMock = {
@@ -21,24 +22,22 @@ function makeGeocodingResponse(
 }
 
 function makeAddressResult(
-  formattedAddress: string,
   street: string,
+  number: string,
   city: string,
   state: string,
   zip: string,
-  accuracy: number = 1.0,
-  accuracyType?: string
+  accuracy: number = 1.0
 ): GeocodingResponse["results"][0] {
   return {
-    formatted_address: formattedAddress,
     address_components: {
       street,
+      number,
       city,
       state,
       zip,
     },
     accuracy,
-    accuracy_type: accuracyType,
   };
 }
 
@@ -48,19 +47,11 @@ describe("ValidateAddressUsecase", () => {
   });
 
   describe("execute", () => {
-    it("should return formatted address result when geocoding service returns single result", async () => {
+    it("should return address result with valid status when geocoding service returns single result with high accuracy", async () => {
       const { sut, geocodingServiceMock } = makeSut();
       const address = "123 Main St, New York, NY 10001";
       const geocodingResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main St, New York, NY 10001",
-          "123 Main St",
-          "New York",
-          "NY",
-          "10001",
-          1.0,
-          "rooftop"
-        ),
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.9),
       ]);
 
       geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
@@ -70,42 +61,22 @@ describe("ValidateAddressUsecase", () => {
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledWith(address);
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
-        street: "123 Main St",
+        street: "Main St",
+        number: "123",
         city: "New York",
         state: "NY",
         zipCode: "10001",
-        formattedAddress: "123 Main St, New York, NY 10001",
-        accuracy: 1.0,
-        accuracyType: "rooftop",
-        fullResult: geocodingResult.results[0],
+        status: AccuracyStatusEnum.VALID,
       });
     });
 
-    it("should return best match using fuse.js when geocoding service returns multiple results", async () => {
+    it("should return first result when geocoding service returns multiple results", async () => {
       const { sut, geocodingServiceMock } = makeSut();
       const address = "123 Main Street, New York";
       const geocodingResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main Ave, New York, NY 10001",
-          "123 Main Ave",
-          "New York",
-          "NY",
-          "10001"
-        ),
-        makeAddressResult(
-          "123 Main Street, New York, NY 10001",
-          "123 Main Street",
-          "New York",
-          "NY",
-          "10001"
-        ),
-        makeAddressResult(
-          "123 Main Blvd, New York, NY 10002",
-          "123 Main Blvd",
-          "New York",
-          "NY",
-          "10002"
-        ),
+        makeAddressResult("Main Ave", "123", "New York", "NY", "10001", 0.9),
+        makeAddressResult("Main Street", "123", "New York", "NY", "10001", 0.9),
+        makeAddressResult("Main Blvd", "123", "New York", "NY", "10002", 0.9),
       ]);
 
       geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
@@ -114,39 +85,32 @@ describe("ValidateAddressUsecase", () => {
 
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledWith(address);
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledTimes(1);
-      expect(result.formattedAddress).toBe("123 Main Street, New York, NY 10001");
-      expect(result.street).toBe("123 Main Street");
+      expect(result.street).toBe("Main Ave");
+      expect(result.number).toBe("123");
       expect(result.city).toBe("New York");
       expect(result.state).toBe("NY");
       expect(result.zipCode).toBe("10001");
+      expect(result.status).toBe(AccuracyStatusEnum.VALID);
     });
 
     it("should return first result when fuse.js finds no match in multiple results", async () => {
       const { sut, geocodingServiceMock } = makeSut();
       const address = "Completely Different Address";
       const geocodingResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main St, New York, NY 10001",
-          "123 Main St",
-          "New York",
-          "NY",
-          "10001"
-        ),
-        makeAddressResult(
-          "456 Oak Ave, Los Angeles, CA 90001",
-          "456 Oak Ave",
-          "Los Angeles",
-          "CA",
-          "90001"
-        ),
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.9),
+        makeAddressResult("Oak Ave", "456", "Los Angeles", "CA", "90001", 0.9),
       ]);
 
       geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
 
       const result = await sut.execute(address);
 
-      expect(result.formattedAddress).toBe("123 Main St, New York, NY 10001");
-      expect(result.street).toBe("123 Main St");
+      expect(result.street).toBe("Main St");
+      expect(result.number).toBe("123");
+      expect(result.city).toBe("New York");
+      expect(result.state).toBe("NY");
+      expect(result.zipCode).toBe("10001");
+      expect(result.status).toBe(AccuracyStatusEnum.VALID);
     });
 
     it("should call fuzzy search when geocoding service returns no results", async () => {
@@ -154,13 +118,7 @@ describe("ValidateAddressUsecase", () => {
       const address = "123 Main St, New York, NY 10001";
       const emptyResult = makeGeocodingResponse([]);
       const fuzzyResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main Street, New York, NY 10001",
-          "123 Main Street",
-          "New York",
-          "NY",
-          "10001"
-        ),
+        makeAddressResult("Main Street", "123", "New York", "NY", "10001", 0.9),
       ]);
 
       geocodingServiceMock.getAddress
@@ -175,7 +133,12 @@ describe("ValidateAddressUsecase", () => {
       );
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledTimes(2);
       expect(result).not.toBeNull();
-      expect(result.formattedAddress).toBe("123 Main Street, New York, NY 10001");
+      expect(result.street).toBe("Main Street");
+      expect(result.number).toBe("123");
+      expect(result.city).toBe("New York");
+      expect(result.state).toBe("NY");
+      expect(result.zipCode).toBe("10001");
+      expect(result.status).toBe(AccuracyStatusEnum.VALID);
     });
 
     it("should return null when both initial and fuzzy search return no results", async () => {
@@ -230,13 +193,7 @@ describe("ValidateAddressUsecase", () => {
       const address = "123 Main St, Apt 4B, New York, NY 10001";
       const emptyResult = makeGeocodingResponse([]);
       const fuzzyResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main St, New York, NY 10001",
-          "123 Main St",
-          "New York",
-          "NY",
-          "10001"
-        ),
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.9),
       ]);
 
       geocodingServiceMock.getAddress
@@ -250,6 +207,11 @@ describe("ValidateAddressUsecase", () => {
         "New York, NY 10001"
       );
       expect(result).not.toBeNull();
+      expect(result.street).toBe("Main St");
+      expect(result.number).toBe("123");
+      expect(result.city).toBe("New York");
+      expect(result.state).toBe("NY");
+      expect(result.zipCode).toBe("10001");
     });
 
     it("should throw error when geocoding service throws error", async () => {
@@ -278,55 +240,70 @@ describe("ValidateAddressUsecase", () => {
       expect(geocodingServiceMock.getAddress).toHaveBeenCalledTimes(2);
     });
 
-    it("should return formatted result with all fields including optional accuracyType", async () => {
+    it("should return corrected status when accuracy is between 0.3 and 0.85", async () => {
       const { sut, geocodingServiceMock } = makeSut();
       const address = "123 Main St, New York, NY 10001";
       const geocodingResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main St, New York, NY 10001",
-          "123 Main St",
-          "New York",
-          "NY",
-          "10001",
-          0.9,
-          "range_interpolation"
-        ),
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.5),
       ]);
 
       geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
 
       const result = await sut.execute(address);
 
-      expect(result.street).toBe("123 Main St");
+      expect(result.street).toBe("Main St");
+      expect(result.number).toBe("123");
       expect(result.city).toBe("New York");
       expect(result.state).toBe("NY");
       expect(result.zipCode).toBe("10001");
-      expect(result.formattedAddress).toBe("123 Main St, New York, NY 10001");
-      expect(result.accuracy).toBe(0.9);
-      expect(result.accuracyType).toBe("range_interpolation");
-      expect(result.fullResult).toEqual(geocodingResult.results[0]);
+      expect(result.status).toBe(AccuracyStatusEnum.CORRECTED);
     });
 
-    it("should return formatted result without accuracyType when not provided", async () => {
+    it("should return unverifiable status when accuracy is less than 0.3", async () => {
       const { sut, geocodingServiceMock } = makeSut();
       const address = "123 Main St, New York, NY 10001";
       const geocodingResult = makeGeocodingResponse([
-        makeAddressResult(
-          "123 Main St, New York, NY 10001",
-          "123 Main St",
-          "New York",
-          "NY",
-          "10001",
-          1.0
-        ),
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.2),
       ]);
 
       geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
 
       const result = await sut.execute(address);
 
-      expect(result.accuracyType).toBeUndefined();
-      expect(result.accuracy).toBe(1.0);
+      expect(result.street).toBe("Main St");
+      expect(result.number).toBe("123");
+      expect(result.city).toBe("New York");
+      expect(result.state).toBe("NY");
+      expect(result.zipCode).toBe("10001");
+      expect(result.status).toBe(AccuracyStatusEnum.UNVERIFIABLE);
+    });
+
+    it("should return valid status when accuracy is exactly 0.85", async () => {
+      const { sut, geocodingServiceMock } = makeSut();
+      const address = "123 Main St, New York, NY 10001";
+      const geocodingResult = makeGeocodingResponse([
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.85),
+      ]);
+
+      geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
+
+      const result = await sut.execute(address);
+
+      expect(result.status).toBe(AccuracyStatusEnum.VALID);
+    });
+
+    it("should return corrected status when accuracy is exactly 0.3", async () => {
+      const { sut, geocodingServiceMock } = makeSut();
+      const address = "123 Main St, New York, NY 10001";
+      const geocodingResult = makeGeocodingResponse([
+        makeAddressResult("Main St", "123", "New York", "NY", "10001", 0.3),
+      ]);
+
+      geocodingServiceMock.getAddress.mockResolvedValue(geocodingResult);
+
+      const result = await sut.execute(address);
+
+      expect(result.status).toBe(AccuracyStatusEnum.CORRECTED);
     });
   });
 });

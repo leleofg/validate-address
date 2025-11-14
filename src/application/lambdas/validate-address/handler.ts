@@ -2,6 +2,7 @@ import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 import { ResponseGateway } from "../responseGateway";
 import { addressRequest } from "./validator";
 import { usecase } from "./usecase.factory";
+import { AccuracyStatusEnum } from "@src/domain/enums/accuracy-status.enum";
 
 export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
   try {
@@ -10,12 +11,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     const result = await usecase.execute(address);
 
     if (!result) {
-      return ResponseGateway.badRequest({ message: "Address not found", status: "unverifiable" }).build();
+      return ResponseGateway.badRequest({ status: AccuracyStatusEnum.UNVERIFIABLE }).build();
     }
 
     return ResponseGateway.ok(result).build();
   } catch (error) {
-    console.error(error);
-    return ResponseGateway.internalServerError(error).build();
+    return ResponseGateway.internalServerError({ status: AccuracyStatusEnum.UNVERIFIABLE }).build();
   }
 };
